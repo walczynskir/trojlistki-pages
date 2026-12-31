@@ -1,0 +1,162 @@
+body {
+  margin: 0;
+  background: var(--palette-bg);
+  color: var(--palette-ink);
+  font: 1rem/1.45 system-ui, sans-serif;
+}
+:root[data-large-text] body { font-size: 1.125rem; }
+#brand img { flex: none; border-radius: 19%; }
+.gc-game-page { --gc-page-max-width: 1400px; --gc-page-fullscreen-gap: 8px; }
+#board { background: var(--palette-paper); }
+[data-scenic-reward] #board { background: color-mix(in srgb, var(--palette-paper) 72%, transparent); }
+#log { max-width: 24em; margin: auto; }
+#log { padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+#log li { padding: .5em; border-bottom: 1px solid var(--palette-line); }
+#log [aria-current] { background: var(--palette-wash); font-weight: bold; }
+#new-game-dialog .gc-new-game-dialog__option {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .5em .8em;
+  margin-top: 8px;
+  cursor: pointer;
+}
+#help-dialog [data-gc-suit] { display: inline-block; white-space: nowrap; }
+.gc-game-page:not([data-gc-page-fullscreen]) #board {
+  height: clamp(440px, min(55vw, 100svh - 250px), 660px);
+}
+@media (orientation: portrait) {
+  .gc-game-page:not([data-gc-page-fullscreen]) #board { height: clamp(565px, 162vw, 985px); }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .gc-game-page:not([data-gc-page-fullscreen]) #board { height: clamp(310px, 55vw, 420px); }
+}
+
+@property --fan-gap { syntax: "<length>"; inherits: true; initial-value: 5px; }
+#felt {
+  --felt-inset: clamp(5px, 1.6vmin, 16px);
+  --fan-gap: clamp(3px, 1.6cqmin, 14px);
+  --gc-slot-ink: var(--palette-ink);
+  --cols: 6;
+  --rows: 3;
+  --fan-width: 2.26;
+  gap: var(--fan-gap);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+  border: 1px solid var(--palette-line);
+  box-shadow: inset 0 2px 9px #0002;
+}
+:is([data-theme="classic"],[data-theme="navy"],[data-scenic-reward]) #felt { --gc-slot-ink: white; }
+#columns, #supply {
+  /* Reserve two columns of upright foundations and the divider. */
+  --usable: calc(100cqw - (var(--cols) + 2) * var(--fan-gap) - 1px);
+  --row: calc((100cqh + var(--fan-gap)) / var(--rows) - var(--fan-gap));
+  --gc-grid-card: min(var(--usable) / (var(--cols) * var(--fan-width) + 2),
+    var(--row) / 1.65, (100cqh - 44px - 2 * var(--fan-gap)) / 2.96);
+  display: grid;
+  gap: var(--fan-gap);
+  min-height: 0;
+  min-width: 0;
+}
+#columns {
+  grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--cols), minmax(0, 1fr));
+}
+/* Keep the active card upright. The two exposed indices lean away from it.
+   Size the hit areas and the faces together, including during a drag. */
+#columns .gc-solitaire-slot {
+  --gc-slot-size: var(--gc-table-card-size);
+}
+:is(#columns, .trojlistki-preview) .gc-solitaire-slot {
+  --gc-slot-stride: min(.68 * var(--gc-slot-size), (100cqw - 1.13 * var(--gc-slot-size)) / 2);
+  --gc-card-exposed: calc(.89 * var(--gc-slot-stride));
+  --back: calc(var(--gc-units) - var(--gc-offset));
+  top: calc((100% - 1.48 * var(--gc-slot-size)) / 2);
+  left: calc((100% - var(--gc-slot-size)) / 2 +
+    (var(--gc-offset) - var(--gc-units) / 2) * var(--gc-slot-stride) +
+    var(--gc-units) * .03 * var(--gc-slot-size));
+  rotate: calc(-5deg * var(--back));
+}
+#supply {
+  margin: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--gc-slot-ink);
+  padding: 0;
+  padding-inline-start: var(--fan-gap);
+  grid-template: auto 44px / auto;
+  align-content: space-evenly;
+}
+#bases {
+  display: grid;
+  grid-template: repeat(2, var(--gc-grid-card-height)) / repeat(2, var(--gc-grid-card));
+  gap: var(--fan-gap);
+}
+#redeal {
+  min-width: 44px;
+  min-height: 44px;
+  align-self: center;
+  padding: 0;
+  border: 2px solid var(--gc-slot-ink);
+  border-radius: var(--palette-control-radius);
+  background: var(--palette-paper);
+  color: var(--palette-ink);
+  cursor: pointer;
+  font-size: 1.55rem;
+  line-height: 1;
+}
+#redeal:disabled {
+  color: var(--gc-slot-ink);
+  background: transparent;
+  opacity: .63;
+  cursor: default;
+}
+:root[data-theme="contrast"] #redeal:disabled { border-style: dashed; opacity: 1; }
+#redeal:focus-visible { outline: 2px solid var(--gc-slot-ink); outline-offset: 2px; }
+#pass { white-space: nowrap; }
+@container gc-foundations (width < 24em) {
+  #pass > span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+:root:is([data-gc-landscape-controls="left"]:dir(ltr), [data-gc-landscape-controls="right"]:dir(rtl))
+body[data-gc-page-orientation="landscape"] {
+  #felt { grid-template-columns: auto minmax(0, 1fr); }
+  #supply {
+    grid-area: 1 / 1;
+    border-inline-end: 1px solid var(--gc-slot-ink);
+    border-inline-start: 0;
+    padding-inline: 0 var(--fan-gap);
+  }
+}
+@container gc-solitaire-play (width > 1050px) {
+  #felt { --fan-width: 1.95; }
+}
+@container gc-solitaire-play (aspect-ratio < 1.65) {
+  #felt { --cols: 5; --rows: 4; }
+  #columns > :nth-child(16) { grid-column-start: 2; }
+}
+body[data-gc-page-orientation="portrait"] {
+  #felt { --cols: 3; --rows: 6; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  #columns > :nth-child(16) { grid-column-start: auto; }
+  #columns, #supply {
+    --gc-grid-cell: calc((100cqw + var(--fan-gap)) / var(--cols) - var(--fan-gap));
+    --gc-grid-card: min(var(--gc-grid-cell) / var(--fan-width), (100cqh - (var(--rows) + 1) * var(--fan-gap) - 1px) / (var(--rows) * 1.65 + 1.48));
+  }
+  #supply {
+    grid-template: auto / auto max(44px, var(--gc-grid-card));
+    justify-content: space-evenly;
+    border: 0;
+    border-top: 1px solid var(--gc-slot-ink);
+    padding: var(--fan-gap) 0 0;
+  }
+  #bases { grid-template: var(--gc-grid-card-height) / repeat(4, var(--gc-grid-card)); }
+}
+@container gc-solitaire-play (aspect-ratio > .86) {
+  body[data-gc-page-orientation="portrait"] #felt { --cols: 4; --rows: 5; }
+}
+.trojlistki-preview { display: grid; grid-template: repeat(2, 1fr) / repeat(3, 1fr); gap: 4%; padding: 5%; }
+.trojlistki-preview [data-gc-spread="right"] > .gc-solitaire-slot {
+  --gc-slot-size: min(44cqw, 60cqh);
+}
