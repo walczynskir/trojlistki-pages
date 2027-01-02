@@ -105,19 +105,15 @@ body {
 /* The shared prompt already reserves two lines. Link the notice visually
    to the one action that deals the remaining cards. */
 #instructions[data-redeal], #redeal:enabled {
-  background: #ffda70;
-  color: #281e06;
-  box-shadow: inset 0 0 0 1px currentColor;
+  background: var(--palette-primary-bg);
+  color: var(--palette-primary-ink);
+  box-shadow: inset 0 0 0 1px var(--palette-primary-border);
 }
 #instructions[data-redeal] {
   justify-self: stretch;
   font-weight: 500;
 }
 #instructions[data-redeal] strong { font-weight: 800; }
-:root[data-theme="contrast"] :is(#instructions[data-redeal], #redeal:enabled) {
-  background: #ff0;
-  color: #000;
-}
 @media (orientation: landscape) and (max-height: 420px) {
   #instructions[data-redeal] { flex-flow: row wrap; column-gap: .4em; }
 }
