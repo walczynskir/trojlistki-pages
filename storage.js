@@ -1,6 +1,6 @@
 import { createClockStore } from './vendor/games-chest-ui/game-clock.js?v=1.51.4-226af67659e6';
 import { validId, snapshot } from './session.js?v=1.5.0';
-import { languages } from './strings.js?v=1.5.0';
+import { languages } from './strings.js?v=1.5.1';
 import { rulesFor } from './engine.js?v=1.5.0';
 import { mergeProgress } from './progress.js?v=1.5.0';
 

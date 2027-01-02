@@ -5,7 +5,7 @@ import { mountGameHeader } from './vendor/games-chest-ui/game-header.js?v=1.51.4
 import { bindSettingsInfo, mountSettingsDialog } from './vendor/games-chest-ui/shared-settings.js?v=1.51.4-226af67659e6';
 import { renderUndoButtons, undoRedoText } from './vendor/games-chest-ui/shared-undo-redo.js?v=1.51.4-226af67659e6';
 import { mountHistoryOrder, mountHistoryPanel } from './vendor/games-chest-ui/history-panel.js?v=1.51.4-226af67659e6';
-import { cardName, copy, languages } from './strings.js?v=1.5.0';
+import { cardName, copy, languages } from './strings.js?v=1.5.1';
 import {
   suits, suit, rank, columns, bases, REDEAL, PASSES, baseSuit, canRedeal, shuffle, remaining,
   deal, move, accepts, targets, collected, outcome, finishPlan, rulesFor,
@@ -13,7 +13,7 @@ import {
 import { newMatch, resume, act, navigate } from './session.js?v=1.5.0';
 import { mergeProgress, updateRewards } from './progress.js?v=1.5.0';
 
-import { openStorage, storageKey } from './storage.js?v=1.5.0';
+import { openStorage, storageKey } from './storage.js?v=1.5.1';
 const byId = id => document.getElementById(id);
 const root = document.documentElement;
 const page = byId('game-page');
@@ -194,6 +194,28 @@ const columnView = mountCardPileViewer({
   restoreFocus: host => focusCard(hosts.indexOf(host)),
 });
 
+function showPrompt(text, result, ready, possible) {
+  const prompt = byId('instructions');
+  prompt.toggleAttribute('data-redeal', ready);
+  if (ready) {
+    // A legal transfer may just undo another transfer. Reserve “no moves”
+    // for a board with no legal destination for any exposed card.
+    const reason = columns.some(i => targets(game, i).length) ? text.stalled : text.noLegalMove;
+    const action = game.pass === PASSES - 1 ? text.lastDeal : text.again;
+    redeal.setAttribute('aria-describedby', prompt.id);
+    if (prompt.firstElementChild?.textContent === reason && prompt.lastElementChild.textContent === action) return;
+    const title = document.createElement('strong');
+    const hint = document.createElement('span');
+    title.textContent = reason;
+    hint.textContent = action;
+    prompt.replaceChildren(title, hint);
+    return;
+  }
+  redeal.removeAttribute('aria-describedby');
+  const key = selected == null ? 'chooseCard' : possible.length ? 'land' : 'blocked';
+  prompt.textContent = text[result === 'won' ? 'win' : result === 'lost' ? 'noJumps' : key];
+}
+
 function draw() {
   const text = labels();
   const piles = game.piles;
@@ -212,8 +234,7 @@ function draw() {
   redeal.disabled = !ready || clock.paused;
   redeal.title = text.redeal;
   redeal.setAttribute('aria-label', text.redeal);
-  const prompt = ready ? 'again' : selected == null ? 'chooseCard' : possible.length ? 'land' : 'blocked';
-  byId('instructions').textContent = text[result === 'won' ? 'win' : result === 'lost' ? 'noJumps' : prompt];
+  showPrompt(text, result, ready, possible);
   for (const [i, pile] of piles.entries()) {
     const column = columns.includes(i);
     const foundation = bases.includes(i);
