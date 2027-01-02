@@ -1,8 +1,8 @@
 import { createClockStore } from './vendor/games-chest-ui/game-clock.js?v=1.51.4-226af67659e6';
-import { validId, snapshot } from './session.js?v=1.0.1';
-import { languages } from './strings.js?v=1.0.1';
-import { rulesFor } from './engine.js?v=1.0.1';
-import { mergeProgress } from './progress.js?v=1.0.1';
+import { validId, snapshot } from './session.js?v=1.5.0';
+import { languages } from './strings.js?v=1.5.0';
+import { rulesFor } from './engine.js?v=1.5.0';
+import { mergeProgress } from './progress.js?v=1.5.0';
 
 export const storageKey = 'trojlistki';
 const progressKey = storageKey + '.progress';
@@ -14,7 +14,8 @@ export function openStorage({ standardIds, scenicIds }, storage = () => localSto
     options: {
       showClock: value => typeof value === 'boolean',
       undo: value => typeof value === 'boolean',
-      rules: value => typeof value?.auto === 'boolean' && Object.keys(value).length === 1,
+      rules: value => typeof value?.auto === 'boolean' &&
+        Object.keys(value).every(key => key === 'auto' || (key === 'fillEmpty' && typeof value[key] === 'boolean')),
     },
     validProgress: data => data && typeof data.results === 'object' && data.results &&
       !Array.isArray(data.results) && Object.entries(data.results).every(([id, value]) =>

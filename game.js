@@ -5,15 +5,15 @@ import { mountGameHeader } from './vendor/games-chest-ui/game-header.js?v=1.51.4
 import { bindSettingsInfo, mountSettingsDialog } from './vendor/games-chest-ui/shared-settings.js?v=1.51.4-226af67659e6';
 import { renderUndoButtons, undoRedoText } from './vendor/games-chest-ui/shared-undo-redo.js?v=1.51.4-226af67659e6';
 import { mountHistoryOrder, mountHistoryPanel } from './vendor/games-chest-ui/history-panel.js?v=1.51.4-226af67659e6';
-import { cardName, copy, languages } from './strings.js?v=1.0.1';
+import { cardName, copy, languages } from './strings.js?v=1.5.0';
 import {
   suits, suit, rank, columns, bases, REDEAL, PASSES, baseSuit, canRedeal, shuffle, remaining,
-  deal, move, accepts, targets, collected, outcome, finishPlan,
-} from './engine.js?v=1.0.1';
-import { newMatch, resume, act, navigate } from './session.js?v=1.0.1';
-import { mergeProgress, updateRewards } from './progress.js?v=1.0.1';
+  deal, move, accepts, targets, collected, outcome, finishPlan, rulesFor,
+} from './engine.js?v=1.5.0';
+import { newMatch, resume, act, navigate } from './session.js?v=1.5.0';
+import { mergeProgress, updateRewards } from './progress.js?v=1.5.0';
 
-import { openStorage, storageKey } from './storage.js?v=1.0.1';
+import { openStorage, storageKey } from './storage.js?v=1.5.0';
 const byId = id => document.getElementById(id);
 const root = document.documentElement;
 const page = byId('game-page');
@@ -231,7 +231,7 @@ function draw() {
           button.firstElementChild.dataset.gcSuit = symbol;
           button.setAttribute('aria-label', label + ' · ' + cardName(text, 'A', baseSuit(i)));
         }
-        if (result || (empty && column)) {
+        if (result || (empty && column && !game.rules.fillEmpty)) {
           button.disabled = true;
           return;
         }
@@ -269,11 +269,15 @@ bindSettingsInfo(reset);
 const dealDialog = GamesChestNewGameDialog.mountSolitaire(reset, {
   pending,
   prepare() {
+    reset.querySelector(preferences.rules.fillEmpty ? '[value="easy"]' : '[value="standard"]').checked = true;
     reset.querySelector(preferences.rules.auto ? '[value="auto"]' : '[value="manual"]').checked = true;
   },
   onDeal(action) {
-    restart(action === 'new' ? { auto: reset.querySelector('[value="auto"]').checked } : undefined,
-      action === 'replay');
+    const rules = action === 'new' ? rulesFor({
+      auto: reset.querySelector('[value="auto"]').checked,
+      fillEmpty: reset.querySelector('[value="easy"]').checked,
+    }) : undefined;
+    restart(rules, action === 'replay');
   },
 });
 const updateNewGame = GamesChestNewGame.mount(byId('new-game-controls'), {
@@ -477,8 +481,12 @@ function renderHelpText(element, text) {
   }));
 }
 
+function emptyRule() {
+  return game.rules.fillEmpty ? 'emptyAllowed' : 'emptyClosed';
+}
+
 function introduction(text) {
-  return text.rules + ' ' + text.playHelp;
+  return [text.rules, text.playHelp, text[emptyRule()]].join(' ');
 }
 
 function render() {
@@ -509,6 +517,7 @@ function render() {
   byId('columns').setAttribute('aria-label', text.columns);
   byId('bases').setAttribute('aria-label', text.bases);
   toolbar.setAttribute('aria-label', text.title);
+  byId('empty-rule').dataset.copy = emptyRule();
   byId('help-dialog').querySelector('[data-copy="autoFinish"]').hidden = !game.rules.auto;
   for (const element of document.querySelectorAll('[data-copy]')) {
     const key = element.dataset.copy;

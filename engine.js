@@ -9,7 +9,11 @@ export const baseSuit = i => i - columns.length;
 export const collected = ({ piles }) => bases.reduce((sum, i) => sum + piles[i].length, 0);
 export const REDEAL = 'redeal';
 export const PASSES = 3;
-export const rulesFor = rules => ({ auto: rules?.auto !== false });
+// Keep the exact original standard rules in saves and Chest Coins receipts.
+export const rulesFor = rules => ({
+  auto: rules?.auto !== false,
+  ...(rules?.fillEmpty === true ? { fillEmpty: true } : {}),
+});
 const permutation = (cards, source) => Array.isArray(cards) && cards.length === source.length &&
   new Set(cards).size === source.length && cards.every(card => source.includes(card));
 export const validDeck = cards => permutation(cards, deck);
@@ -32,13 +36,14 @@ function fits(piles, card) {
   return card !== undefined && rank(card) === piles[bases[suit(card)]].length + 1;
 }
 
-export function accepts({ piles }, from, to) {
+export function accepts({ piles, rules }, from, to) {
   if (from === to || !columns.includes(from)) return false;
   const card = piles[from].at(-1);
   if (card === undefined) return false;
   if (bases.includes(to)) return suit(card) === baseSuit(to) && fits(piles, card);
-  return columns.includes(to) && piles[to].length > 0 && piles[to].length < 3 &&
-    rank(card) === rank(piles[to].at(-1));
+  if (!columns.includes(to) || piles[to].length >= 3) return false;
+  if (!piles[to].length) return rules.fillEmpty === true;
+  return rank(card) === rank(piles[to].at(-1));
 }
 export function targets(state, from) {
   return [...bases, ...columns].filter(to => accepts(state, from, to));
@@ -47,7 +52,11 @@ export function targets(state, from) {
 // A transfer can leave a reversible pair. Until a new rank appears, only
 // the (at most four) cards of the same rank compete for space. A run can
 // be stripped if the other matching fans have enough spare slots.
-export function hasProgress({ piles }) {
+export function hasProgress({ piles, rules }) {
+  // Moving a singleton between blanks just renames the fan. An exposed
+  // card from a longer fan, however, can always uncover a new card.
+  if (rules.fillEmpty && columns.some(i => !piles[i].length) &&
+      columns.some(i => piles[i].length > 1)) return true;
   for (const i of columns) {
     const pile = piles[i];
     const card = pile.at(-1);
