@@ -1,5 +1,5 @@
-const release = "1.6.0";
-const revision = "fef0ee412a0bfcb6e5286472c6d8e29e078087c07f6129920c99ca863d2c23d3";
+const release = "1.7.0";
+const revision = "e57f6f77086db003aa13946115ffa1307944714e87c1f9d824bc223287d9a207";
 const files = [
   "UI-NOTICES.md",
   "apple-touch-icon.png",
@@ -172,6 +172,7 @@ const files = [
   "vendor/games-chest-ui/shared-undo-redo.js",
   "vendor/games-chest-ui/shared-victory.css",
   "vendor/games-chest-ui/shared-victory.js",
+  "vendor/games-chest-ui/shared-wallet.js",
   "vendor/games-chest-ui/shared-welcome.css",
   "vendor/games-chest-ui/shared-welcome.js",
   "vendor/games-chest-ui/solitaire-layout.css",
@@ -180,6 +181,11 @@ const files = [
   "vendor/games-chest-ui/starry-sky.webp",
   "vendor/games-chest-ui/statistics-reset.js",
   "vendor/games-chest-ui/tropics.webp",
+  "vendor/games-chest-ui/wallet-auto.js",
+  "vendor/games-chest-ui/wallet-pairing.js",
+  "vendor/games-chest-ui/wallet-qr.js",
+  "vendor/games-chest-ui/wallet-read.js",
+  "vendor/games-chest-ui/wallet-words.js",
   "version.json"
 ];
 const scope = self.registration.scope;

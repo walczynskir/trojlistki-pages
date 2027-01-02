@@ -4,6 +4,11 @@ const matchRates = {
   domino:[200,100], 'piec-w-rzedzie':[50,50], garibaldka:[150,100], pan:[75,75],
   kierki:[200,100], tysiac:[200,100], '358':[200,100], 'dice-poker':[75,50], farkle:[150,100]
 };
+// Local preview proposal. Each rate is [natural completion, additional win].
+const morrisRates = {
+  classic:[50,50], extended:[50,50], small:[25,25],
+  spiral:[75,75], hex:[75,75], pentagon:[75,75]
+};
 const solitaireRates = {
   'eight-aces':[52,100,200], 'grand-solitaire':[52,100,200], bisley:[26,75,125],
   demon:[26,75,125], 'flower-garden':[26,75,125], klondike:[26,75,125],
@@ -12,10 +17,11 @@ const solitaireRates = {
   'sir-tommy':[26,75,125], 'monte-carlo':[13,50,100], trojaczki:[9,50,100]
 };
 const games = new Set([...Object.keys(matchRates), ...Object.keys(solitaireRates),
-  'ninety-one','fifteen-puzzle','sudoku','peg-solitaire','poker']);
+  'ninety-one','fifteen-puzzle','sudoku','peg-solitaire','poker','morris']);
 const prices = Object.freeze({sky:1000, emerald:500, midnight:1500});
 export const coinPrices = prices;
 export function coinRules(game) {
+  if (game === 'morris') return structuredClone(morrisRates);
   return matchRates[game]?.slice() ?? solitaireRates[game]?.slice();
 }
 
@@ -26,7 +32,12 @@ export function coinAwards(game, id, facts) {
   function add(event, amount, bonus = 0) {
     if (amount) awards.push({game, id, event, amount, bonus, version:1});
   }
-  if (Object.hasOwn(matchRates, game)) {
+  if (game === 'morris') {
+    if (facts.result !== 'natural' || !Object.hasOwn(morrisRates,facts.variant) ||
+        !['win','loss','draw'].includes(facts.outcome)) return awards;
+    const [base,bonus] = morrisRates[facts.variant];
+    add('match',base,facts.outcome === 'win' ? bonus : 0);
+  } else if (Object.hasOwn(matchRates, game)) {
     if (facts.result !== 'natural') return awards;
     const full = game === 'dice-poker' && facts.full;
     if (full && !facts.cycleComplete) return awards;
@@ -54,7 +65,7 @@ export function coinAwards(game, id, facts) {
 
 function open(game) {
   return new Promise((resolve,reject) => {
-    const req = indexedDB.open('games-chest.coins.' + game, 1);
+    const req = indexedDB.open('games-chest.coins.' + game);
     req.onupgradeneeded = () => req.result.createObjectStore('wallet');
     req.onerror = () => reject(req.error);
     req.onblocked = () => reject(Error('Wallet busy'));
@@ -67,14 +78,15 @@ function open(game) {
 
 // Receipts are kept separately from the five visible entries. A write transaction
 // serializes both tabs, including the final ownership and funds checks.
-export function createCoinWallet(game) {
+export function createCoinWallet(game, poker) {
   if (!games.has(game)) throw Error('Invalid game');
-  async function commit({awards = [], buy, frame, freeSky = () => false, expected, exchange, canExchange, revision} = {}) {
+  async function commit({awards = [], hands = [], buy, frame, freeSky = () => false, expected, exchange, canExchange, revision} = {}) {
     const db = await open(game);
     try {
       return await new Promise((resolve,reject) => {
         let failure, account, outcome = 'unchanged';
         const credited = [];
+        let updated = false;
         const tx = db.transaction('wallet','readwrite');
         tx.oncomplete = () => resolve({account, credited, outcome});
         tx.onabort = () => reject(failure || tx.error || Error('Aborted'));
@@ -97,12 +109,16 @@ export function createCoinWallet(game) {
           // applies the difference from its saved watermark, including after a crash.
           if (exchange) {
             if (game !== 'poker' || buy || frame !== undefined || awards.length) throw Error('Invalid conversion');
+            const cost = poker ? exchange.gc : 200;
+            const chips = poker ? cost * poker.rate : 200;
+            if (!Number.isSafeInteger(cost) || cost <= 0 || !Number.isSafeInteger(chips) || chips <= 0)
+              throw Error('Invalid conversion amount');
             if (account.revision !== revision || account.balance !== expected ||
-                account.balance < 200 || !canExchange?.()) outcome = 'stale';
+                account.balance < cost || !canExchange?.()) outcome = 'stale';
             else {
-              account.issued = (account.issued ?? 0) + 200;
+              account.issued = (account.issued ?? 0) + chips;
               if (!Number.isSafeInteger(account.issued)) throw Error('Invalid reserve');
-              change('chips', -200);
+              change('chips', -cost);
               outcome = 'exchanged';
             }
           }
@@ -122,10 +138,31 @@ export function createCoinWallet(game) {
             account.frame = frame;
             outcome = 'equipped';
           }
-          if (credited.length || outcome === 'exchanged' || outcome === 'purchased' || outcome === 'equipped') {
+          if (updated || credited.length || outcome === 'exchanged' || outcome === 'purchased' || outcome === 'equipped') {
             account.revision++;
             store.put(account, 'account');
           }
+        }
+        // Keep hand receipts, counters, trophies and the resulting GC credits
+        // in one serialized write, even for a hand with no new achievements.
+        function record(index) {
+          if (!poker || game !== 'poker' || exchange || buy || frame !== undefined) return next(0);
+          if (index === hands.length) {
+            if (poker.closeWeek?.(account.poker, awards)) updated = true;
+            return next(0);
+          }
+          const {id,facts} = hands[index];
+          if (typeof id !== 'string' || !id || !facts?.settled || facts.imported || facts.practice || facts.abandoned)
+            throw Error('Invalid hand');
+          const key = [id,'hand'];
+          get(key, seen => {
+            if (!seen) {
+              account.poker = poker.record(account.poker, facts, awards);
+              updated = true;
+              store.add(true,key);
+            }
+            record(index+1);
+          });
         }
         function next(index) {
           if (index === awards.length) return settle();
@@ -139,7 +176,9 @@ export function createCoinWallet(game) {
           get(key, seen => {
             if (!seen) {
               store.add(true, key);
-              change(event, amount, bonus);
+              if (account.cloud) {
+                account.cloud.queue.push({id,event,won:bonus>0,base:amount,gc:amount+bonus});
+              } else change(event, amount, bonus);
               credited.push(item);
             }
             next(index + 1);
@@ -149,7 +188,8 @@ export function createCoinWallet(game) {
           account = value ?? {balance:0, revision:0, owned:[], frame:'plain', recent:[]};
           if (!Number.isSafeInteger(account.balance) || account.balance < 0 || !Array.isArray(account.owned) ||
               !Array.isArray(account.recent) || !Number.isSafeInteger(account.revision)) throw Error('Invalid wallet');
-          next(0);
+          if (account.cloud && (buy || exchange)) throw Error('Shared purchase needs confirmation');
+          record(0);
         });
       });
     } finally { db.close(); }

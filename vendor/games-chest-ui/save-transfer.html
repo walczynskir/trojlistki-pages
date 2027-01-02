@@ -40,7 +40,7 @@
   const existing = () => Object.keys(localStorage).some(k => allowed(k) && !common.includes(k));
   function wallet() {
     return new Promise((resolve,reject) => {
-      const req = indexedDB.open('games-chest.coins.' + id, 1);
+      const req = indexedDB.open('games-chest.coins.' + id);
       req.onupgradeneeded = () => req.result.createObjectStore('wallet');
       req.onerror = req.onblocked = () => reject(Error('Wallet unavailable'));
       req.onsuccess = () => resolve(req.result);
@@ -50,12 +50,24 @@
     const db = await wallet();
     try {
       return await new Promise((resolve,reject) => {
-        const tx = db.transaction('wallet');
+        const tx = db.transaction('wallet','readwrite');
         const rows = [], request = tx.objectStore('wallet').openCursor();
         request.onsuccess = () => {
           const cursor = request.result;
           if (!cursor) return;
-          rows.push([cursor.key,cursor.value]);
+          let value = cursor.value;
+          if (cursor.key === 'account') {
+            if (value.cloud) {
+              // No device credentials, recovery key, spending rights or outbox leave this origin.
+              // Keep receipts so a replay still cannot pay again after the move.
+              value = {balance:0, revision:0, owned:[], frame:'plain', recent:[]};
+            } else if (value.balance && !value.transfer) {
+              // Both local copies refer to the same opening funds if later paired.
+              value.transfer = {id:crypto.randomUUID(), balance:value.balance};
+              cursor.update(value);
+            }
+          }
+          rows.push([cursor.key,value]);
           cursor.continue();
         };
         tx.onabort = () => reject(tx.error);
@@ -98,7 +110,10 @@
         count.onsuccess = () => {
           try {
             if (count.result || existing() || localStorage.getItem(marker)) return;
-            for (const [key,value] of rows) store.add(value,key);
+            for (const [key,value] of rows) {
+              if (key === 'account' && value?.cloud) throw Error('Linked wallet');
+              store.add(value,key);
+            }
             for (let [k,v] of values) {
               if (k === studio) k = 'games-chest-theme-studio:/';
               if (localStorage.getItem(k) !== null) continue;
@@ -118,8 +133,8 @@
   main.hidden = false;
   link.href = from.href;
   link.textContent = pl ? 'Graj pod poprzednim adresem' : 'Play at the previous address';
-  const question = pl ? 'Grasz już na ' + from.host + '? Możesz skopiować zapis, postępy i saldo GC na tym urządzeniu. Późniejsze zmiany będą zapisywane osobno.' :
-    'Already playing at ' + from.host + '? Copy your saved game, progress and GC balance on this device. Future changes will be saved separately.';
+  const question = pl ? 'Grasz już na ' + from.host + '? Możesz skopiować grę, postępy i lokalne GC. Wspólny portfel połączysz osobno.' :
+    'Already playing at ' + from.host + '? Copy your saved game, progress and local GC. Connect a shared wallet separately.';
   copy.textContent = pl ? 'Kopiuj zapis' : 'Copy saved game';
   const skip = document.querySelector('#skip');
   skip.textContent = pl ? 'Zacznij tutaj bez kopii' : 'Start here without copying';

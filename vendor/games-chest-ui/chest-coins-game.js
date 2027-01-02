@@ -22,7 +22,7 @@
     const t = copy[language] || copy.en;
     const n = v => new Intl.NumberFormat(language).format(v);
     const win = labels[3];
-    if (config.rules) return config.rules();
+    if (config.rules) return config.rules(rules, labels);
     if (game === 'poker') return [[labels[19],25]];
     if (game === 'ninety-one') return [[win,50]];
     if (game === 'fifteen-puzzle') return [[labels[18],150]];
@@ -67,7 +67,7 @@
     if (!id) return;
     const key = prefix + JSON.stringify([id,facts.progress ?? facts.pegs ?? null,!!facts.won]);
     const record = {id,facts};
-    if (award && !award.events(game,id,facts).length) return;
+    if (!config?.poker && award && !award.events(game,id,facts).length) return;
     queued.set(key,record);
     try { localStorage.setItem(key, JSON.stringify(record)); } catch {}
     controller?.sync();
@@ -93,19 +93,27 @@
       const settings = document.querySelector('dialog.shared-settings');
       let batch;
       controller = view.connectCoins({
-        game, progress:dialog, trigger, read, repaint,
+        game, poker:config.poker, progress:dialog, trigger, read, repaint,
         settingsAnchor:settings?.querySelector('[data-gc-settings-undo],.setting-item,.settings-summary'),
         storageOK:()=>true,
         pending() {
           batch = [...queued];
+          if (config.poker) {
+            batch.sort((a,b)=>(a[1].facts.time ?? 0)-(b[1].facts.time ?? 0));
+            return batch.filter(([,item])=>!item.facts.time)
+              .flatMap(([,item])=>core.coinAwards(game,item.id,item.facts));
+          }
           return batch.flatMap(([,item])=>core.coinAwards(game,item.id,item.facts));
         },
+        hands:()=>batch.map(([,item])=>item).filter(item=>item.facts.time),
         acknowledge(_,credited) {
           for (const [key,item] of batch) {
             if (queued.get(key)!==item) continue;
             queued.delete(key);
             try {localStorage.removeItem(key);} catch {}
           }
+          // Also clear any game-side outbox after a retry with an existing receipt.
+          config.acknowledge?.(batch.map(([,item]) => item.id));
           announce(credited);
         },
         freeSky:()=>config.sky?.()?.available || config.saved?.(),
@@ -118,7 +126,7 @@
   window.GamesChestCoins = {
     attach(trigger,dialog,repaint) { host={trigger,dialog,repaint}; start(); },
     configure(options) { config=options; start(); },
-    render:()=>controller?.render(), offer:()=>controller?.offer(), submit
+    sync:()=>controller?.sync(), render:()=>controller?.render(), offer:()=>controller?.offer(), submit
   };
   window.addEventListener('online',start);
 })();

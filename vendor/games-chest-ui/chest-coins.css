@@ -21,3 +21,20 @@
 .gc-theme-gallery .gc-gallery-offer { width:100% }
 .gc-coins-earned { margin-inline:.5em; font-weight:700; white-space:nowrap }
 .gc-coins .gc-coins-store:empty { display:none }
+.gc-wallet-link {min-width:0;overflow-wrap:anywhere;border-block:1px solid var(--gc-dialog-button-line)}
+.gc-wallet-link summary {box-sizing:border-box;cursor:pointer}
+.gc-wallet-link .gc-wallet-body,.gc-wallet-link .gc-wallet-box:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr);gap:.6em;padding-block-end:.65em}
+.gc-wallet-link .gc-wallet-box {padding:.75em;border:1px solid var(--gc-dialog-button-line);border-radius:var(--palette-control-radius)}
+.gc-wallet-link .gc-wallet-actions {display:flex;flex-wrap:wrap;gap:.45em}
+.gc-wallet-link .gc-dialog-button {min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;flex:1 1 9em}
+.gc-wallet-link input:not([hidden]) {display:block;width:100%;margin-block-start:.45em;box-sizing:border-box;min-height:44px;padding:.4em;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:var(--palette-control-radius)}
+.gc-wallet-link input:is([inputmode=numeric],.gc-wallet-digits) {font-size:1.35em;font-variant-numeric:tabular-nums;font-weight:bold;text-align:center;letter-spacing:.08em}
+.gc-wallet-link svg {display:block;width:min(100%,150px);height:auto;margin:auto;forced-color-adjust:none}
+.gc-wallet-link :is([role=status],small,[data-qr]):empty {display:none}
+.gc-wallet-link :focus-visible {outline:2px solid currentColor;outline-offset:2px}
+/* Keep the chevron with the balances when the row no longer fits. */
+html:has([data-coin-game=morris]) .gc-progress-overview__trigger:has(.gc-coins-counter) { container: coin-trigger / inline-size }
+@container coin-trigger (max-width: 17em) {
+  .gc-progress-overview__name { flex-basis:100% }
+  .gc-progress-overview__chevron { margin-inline-start:auto }
+}

@@ -1,4 +1,4 @@
-import { createClockStore } from './vendor/games-chest-ui/game-clock.js?v=1.51.4-226af67659e6';
+import { createClockStore } from './vendor/games-chest-ui/game-clock.js?v=1.56.1-357567be59cf';
 import { validId, snapshot } from './session.js?v=1.6.0';
 import { languages } from './strings.js?v=1.6.0';
 import { rulesFor } from './engine.js?v=1.6.0';

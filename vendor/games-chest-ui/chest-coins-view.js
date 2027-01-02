@@ -92,7 +92,11 @@ export function mountCoinView({progress, wallet, read, refresh, freeSky, applySk
     busy = true;
     accept.disabled = true;
     try {
-      const result = await wallet.commit({...change,freeSky,canExchange:()=>read().chips?.enabled});
+      const result = await wallet.commit({...change,freeSky,canExchange:()=>{
+        const live=read().chips;
+        return live?.enabled && (!change.exchange?.gc ||
+          (change.exchange.token===live.token && change.exchange.before===live.bankroll));
+      }});
       refresh(result.account);
       notice.textContent = result.outcome === 'stale' ? copy()[16] :
         change.exchange ? names().chips + ' ✓' : change.buy ? names()[change.buy] + ' ✓' : '';
@@ -108,8 +112,8 @@ export function mountCoinView({progress, wallet, read, refresh, freeSky, applySk
   function copy() { return labels[read().language] || labels.en; }
   function names() {
     const t = copy();
-    return {chips:read().chips?.label,match:t[2],win:t[3],milestone:t[17],solve:t[18],hand:t[19],
-      plain:t[12],emerald:t[13],midnight:t[14],sky:read().sky?.name};
+    return {chips:read().chips?.label||'Hold’em',match:t[2],win:t[3],milestone:t[17],solve:t[18],hand:t[19],
+      plain:t[12],emerald:t[13],midnight:t[14],sky:read().sky?.name || window.GamesChestThemeGallery?.catalogue?.name('starry-sky',read().language) || 'Night Sky'};
   }
   const number = n => new Intl.NumberFormat(read().language).format(n);
   const gc = n => '\u2066'+number(n)+' GC\u2069';
@@ -120,7 +124,7 @@ export function mountCoinView({progress, wallet, read, refresh, freeSky, applySk
     pending = {buy:item, expected:account.balance};
     const preview = item === 'sky' ? element('div','gc-coins-sky',t[4]+' · '+read().sky.goal) : icon('obverse',item);
     description.replaceChildren(preview,element('strong','',names()[item]+' · '+gc(cost)),
-      element('bdi','',gc(account.balance)+' → '+gc(account.balance-cost)),element('small','',t[0]));
+      element('bdi','',gc(account.balance)+' → '+gc(account.balance-cost)),element('small','',wallet.link?.scope() || t[0]));
     cancel.textContent = t[6];
     accept.textContent = t[5];
     ask({opener, heading:'Chest Coins · '+gameName, closeLabel:t[7]});
@@ -138,7 +142,7 @@ export function mountCoinView({progress, wallet, read, refresh, freeSky, applySk
       else if (item === 'sky') { progress.close(); applySky(); }
       else transact({frame:item});
     });
-    node.disabled = owned ? active : short > 0;
+    node.disabled = owned ? active : short > 0 || !!account.paused;
     node.dataset.item = item;
     node.setAttribute('aria-label',names()[item]+' · '+label);
     if (!owned && short <= 0) node.classList.add('primary');
@@ -147,14 +151,15 @@ export function mountCoinView({progress, wallet, read, refresh, freeSky, applySk
   let previous;
   function render() {
     const {account,sky,rules} = read();
-    const key = JSON.stringify([read().language, account?.revision, sky, rules, read().chips]);
+    wallet.link?.render(account);
+    const key = JSON.stringify([read().language, account?.revision, account?.paused, sky, rules, read().chips]);
     if (previous === key) return {node:counter, label:'Chest Coins · '+amount.textContent};
     previous = key;
     const t = copy(), labels = names();
     const balance = account ? gc(account.balance) : '—';
     amount.textContent = account ? balance : t[1];
     value.textContent = balance;
-    local.textContent = t[0];
+    local.textContent = wallet.link?.scope() || t[0];
     earnings.replaceChildren(...rules.map(([label, amount]) => {
       const row = element('div','gc-coins-line');
       row.append(element('span','',label), element('bdi','','+'+gc(amount)));
@@ -168,7 +173,21 @@ export function mountCoinView({progress, wallet, read, refresh, freeSky, applySk
     conversion.replaceChildren();
     const chips = read().chips;
     conversion.hidden = !account || !chips;
-    if (chips && account) {
+    if (chips?.render && account) {
+      chips.render(conversion,account,(opener,cost)=>{
+        if (busy || confirm.open || !chips.enabled || !Number.isSafeInteger(cost) ||
+            cost<1 || cost>account.balance) return;
+        const issued=cost*chips.rate;
+        pending={exchange:{gc:cost,token:chips.token,before:chips.bankroll},
+          expected:account.balance,revision:account.revision};
+        description.replaceChildren(element('bdi','',gc(account.balance)+' → '+gc(account.balance-cost)),
+          element('bdi','',chips.title+' · '+number(chips.bankroll)+' → '+number(chips.bankroll+issued)),
+          element('bdi','',chips.label+' · '+number(chips.reserve)+' → '+number(chips.reserve+issued)));
+        cancel.textContent=t[6];
+        accept.textContent=chips.label+' +'+number(issued);
+        ask({opener, heading:'Chest Coins · '+read().gameName, closeLabel:t[7]});
+      });
+    } else if (chips && account) {
       const offer = button(gc(200)+' → '+number(200)+' '+chips.label, opener=>{
         if (busy || confirm.open) return;
         pending = {exchange:true, expected:account.balance, revision:account.revision};
@@ -181,6 +200,9 @@ export function mountCoinView({progress, wallet, read, refresh, freeSky, applySk
       offer.dataset.item = 'chips';
       offer.disabled = !chips.enabled || account.balance < 200;
       conversion.append(offer);
+    }
+    if (account?.paused) {
+      for (const control of conversion.querySelectorAll('button,input')) control.disabled = true;
     }
     if (account) {
       const focused = card.contains(document.activeElement) && document.activeElement.dataset.item;
@@ -209,14 +231,14 @@ export function mountCoinView({progress, wallet, read, refresh, freeSky, applySk
     }
     return {node:counter, label:'Chest Coins · '+amount.textContent};
   }
-  return {render, card, scope:()=>copy()[0]};
+  return {render, card, scope:()=>wallet.link?.scope() || copy()[0]};
 }
 
 // The game owns a durable pending queue. Acknowledgements remove only the
 // submitted events. A page closed before its next save safely retries the batch.
-export function connectCoins({game, progress, trigger, read, pending, acknowledge,
+export function connectCoins({game, poker, hands, progress, trigger, read, pending, acknowledge,
   repaint, freeSky, grantSky, applySky, settingsAnchor, storageOK, reconcile}) {
-  const wallet = createCoinWallet(game);
+  const wallet = createCoinWallet(game,poker);
   let account = null, running = false, rerun = false, channel;
   try { channel = new BroadcastChannel('games-chest.coins.' + game); } catch {}
   function update(next, notify = false) {
@@ -232,15 +254,33 @@ export function connectCoins({game, progress, trigger, read, pending, acknowledg
     refresh:next=>update(next,true),
     read:()=>({...read(), account:storageOK() ? account : null})
   });
+  if (document.querySelector('meta[name="gc-shared-wallet"]') && navigator.locks) {
+    const localCommit = wallet.commit;
+    const ready = import(new URL('shared-wallet.js',import.meta.url).href).then(({mountSharedWallet})=>{
+      wallet.link = mountSharedWallet({game, progress, card:view.card, localCommit,
+        language:()=>read().language, refresh:next=>update(next,true)});
+      return wallet.link;
+    }).catch(()=>null);
+    wallet.commit = async change=>{
+      const link=await ready;
+      if(link)return link.commit(change);
+      const result=await localCommit(change);
+      if(result.account.cloud)result.account.paused=true;
+      return result;
+    };
+    window.addEventListener('offline',()=>{if(account?.cloud)sync()});
+    window.addEventListener('focus',()=>{if(account?.cloud)sync()});
+  }
   async function sync() {
     if (running) { rerun=true; return; }
     running=true;
     try {
       if (!storageOK()) return update(null);
       const awards = [...pending()];
-      const result = await wallet.commit({awards});
-      if (awards.length) acknowledge(awards,result.credited);
-      update(result.account, result.credited.length > 0);
+      const deals = poker ? hands() : [];
+      const result = await wallet.commit({awards,hands:deals});
+      if (awards.length || deals.length) acknowledge(awards,result.credited);
+      update(result.account, result.credited.length > 0 || deals.length > 0);
     } catch { update(null); }
     finally {
       running=false;

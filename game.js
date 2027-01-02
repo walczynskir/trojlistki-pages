@@ -1,10 +1,10 @@
-import { mountSolitaireClock } from './vendor/games-chest-ui/game-clock.js?v=1.51.4-226af67659e6';
-import { mountCardPileViewer } from './vendor/games-chest-ui/card-pile.js?v=1.51.4-226af67659e6';
-import { bindGamePageFullscreen, bindGamePageOrientation, mountGamePage } from './vendor/games-chest-ui/game-page.js?v=1.51.4-226af67659e6';
-import { mountGameHeader } from './vendor/games-chest-ui/game-header.js?v=1.51.4-226af67659e6';
-import { bindSettingsInfo, mountSettingsDialog } from './vendor/games-chest-ui/shared-settings.js?v=1.51.4-226af67659e6';
-import { renderUndoButtons, undoRedoText } from './vendor/games-chest-ui/shared-undo-redo.js?v=1.51.4-226af67659e6';
-import { mountHistoryOrder, mountHistoryPanel } from './vendor/games-chest-ui/history-panel.js?v=1.51.4-226af67659e6';
+import { mountSolitaireClock } from './vendor/games-chest-ui/game-clock.js?v=1.56.1-357567be59cf';
+import { mountCardPileViewer } from './vendor/games-chest-ui/card-pile.js?v=1.56.1-357567be59cf';
+import { bindGamePageFullscreen, bindGamePageOrientation, mountGamePage } from './vendor/games-chest-ui/game-page.js?v=1.56.1-357567be59cf';
+import { mountGameHeader } from './vendor/games-chest-ui/game-header.js?v=1.56.1-357567be59cf';
+import { bindSettingsInfo, mountSettingsDialog } from './vendor/games-chest-ui/shared-settings.js?v=1.56.1-357567be59cf';
+import { renderUndoButtons, undoRedoText } from './vendor/games-chest-ui/shared-undo-redo.js?v=1.56.1-357567be59cf';
+import { mountHistoryOrder, mountHistoryPanel } from './vendor/games-chest-ui/history-panel.js?v=1.56.1-357567be59cf';
 import { cardName, copy, languages } from './strings.js?v=1.6.0';
 import {
   suits, suit, rank, columns, bases, REDEAL, PASSES, baseSuit, canRedeal, shuffle, remaining,
