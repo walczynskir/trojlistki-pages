@@ -74,7 +74,8 @@ export function hasProgress({ piles, rules }) {
   return false;
 }
 
-export const canRedeal = state => state.pass < PASSES && collected(state) < deck.length && !hasProgress(state);
+export const canRedeal = state => state.pass < PASSES && collected(state) < deck.length;
+export const suggestRedeal = state => canRedeal(state) && !hasProgress(state);
 export const outcome = state => collected(state) === deck.length ? 'won' :
   state.pass === PASSES && !hasProgress(state) ? 'lost' : null;
 export const remaining = state => columns.flatMap(i => state.piles[i]);

@@ -5,15 +5,15 @@ import { mountGameHeader } from './vendor/games-chest-ui/game-header.js?v=1.51.4
 import { bindSettingsInfo, mountSettingsDialog } from './vendor/games-chest-ui/shared-settings.js?v=1.51.4-226af67659e6';
 import { renderUndoButtons, undoRedoText } from './vendor/games-chest-ui/shared-undo-redo.js?v=1.51.4-226af67659e6';
 import { mountHistoryOrder, mountHistoryPanel } from './vendor/games-chest-ui/history-panel.js?v=1.51.4-226af67659e6';
-import { cardName, copy, languages } from './strings.js?v=1.5.1';
+import { cardName, copy, languages } from './strings.js?v=1.6.0';
 import {
   suits, suit, rank, columns, bases, REDEAL, PASSES, baseSuit, canRedeal, shuffle, remaining,
-  deal, move, accepts, targets, collected, outcome, finishPlan, rulesFor,
-} from './engine.js?v=1.5.0';
-import { newMatch, resume, act, navigate } from './session.js?v=1.5.0';
+  deal, move, accepts, targets, collected, outcome, finishPlan, rulesFor, suggestRedeal,
+} from './engine.js?v=1.6.0';
+import { newMatch, resume, act, navigate } from './session.js?v=1.6.0';
 import { mergeProgress, updateRewards } from './progress.js?v=1.5.0';
 
-import { openStorage, storageKey } from './storage.js?v=1.5.1';
+import { openStorage, storageKey } from './storage.js?v=1.6.0';
 const byId = id => document.getElementById(id);
 const root = document.documentElement;
 const page = byId('game-page');
@@ -194,10 +194,11 @@ const columnView = mountCardPileViewer({
   restoreFocus: host => focusCard(hosts.indexOf(host)),
 });
 
-function showPrompt(text, result, ready, possible) {
+function showPrompt(text, result, possible) {
   const prompt = byId('instructions');
-  prompt.toggleAttribute('data-redeal', ready);
-  if (ready) {
+  const stalled = suggestRedeal(game);
+  prompt.toggleAttribute('data-redeal', stalled);
+  if (stalled) {
     // A legal transfer may just undo another transfer. Reserve “no moves”
     // for a board with no legal destination for any exposed card.
     const reason = columns.some(i => targets(game, i).length) ? text.stalled : text.noLegalMove;
@@ -222,7 +223,6 @@ function draw() {
   const possible = selected == null ? [] : targets(game, selected);
   const result = outcome(game);
   const count = collected(game);
-  const ready = canRedeal(game);
   byId('score').textContent = count + ' / 52';
   byId('meter').value = count;
   const counter = document.createElement('bdi');
@@ -231,10 +231,10 @@ function draw() {
   const passLabel = document.createElement('span');
   passLabel.textContent = text.pass + ' ';
   byId('pass').replaceChildren(passLabel, counter);
-  redeal.disabled = !ready || clock.paused;
+  redeal.disabled = !canRedeal(game) || clock.paused;
   redeal.title = text.redeal;
   redeal.setAttribute('aria-label', text.redeal);
-  showPrompt(text, result, ready, possible);
+  showPrompt(text, result, possible);
   for (const [i, pile] of piles.entries()) {
     const column = columns.includes(i);
     const foundation = bases.includes(i);
@@ -416,7 +416,7 @@ function transition(from, to, mode, origins) {
   if (from === REDEAL || to === REDEAL) {
     const result = commit(mode === 'move');
     const current = game, position = game.cursor;
-    if (mode === 'move') (redeal.disabled ? felt.querySelector('[data-gc-stack-source]') : redeal)?.focus({ preventScroll: true });
+    if (mode === 'move') (suggestRedeal(game) ? redeal : felt.querySelector('[data-playable]'))?.focus({ preventScroll: true });
     showDeal().then(() => {
       if (current !== game || position !== game.cursor || document.querySelector('dialog[open]')) return;
       if (result === 'lost') showLoss();
@@ -430,7 +430,7 @@ function transition(from, to, mode, origins) {
   const result = commit(mode === 'move');
   lastFocus = topCard(to);
   if (mode === 'move' && !result) {
-    if (!redeal.disabled) redeal.focus({ preventScroll: true });
+    if (suggestRedeal(game)) redeal.focus({ preventScroll: true });
     else focusCard(to);
   }
   motion.playSolitaire([{ from: start, to: topCard(to), under }], mode, {
